@@ -28,6 +28,15 @@ class TransaksiController extends Controller
             'metode_bayar' => ['required', Rule::in(['tunai', 'transfer'])],
         ]);
 
+        $productIds = array_keys($data['items']);
+        foreach ($productIds as $id) {
+            if (!ctype_digit((string) $id) || (int) $id < 1) {
+                throw ValidationException::withMessages([
+                    'items' => 'ID produk tidak valid.',
+                ]);
+            }
+        }
+
         $items = [];
         foreach ($data['items'] as $id => $qty) {
             if (is_numeric($id)) {

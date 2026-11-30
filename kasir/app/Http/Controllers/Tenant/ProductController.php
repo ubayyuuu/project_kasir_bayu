@@ -300,11 +300,18 @@ class ProductController extends Controller
     {
         $nama = trim((string) $nama);
 
-        return $nama === ''
-            ? null
-            : Category::query()
-                ->firstOrCreate([
-                    'nama_kategori' => $nama
-                ])->id;
+        if ($nama === '') {
+            return null;
+        }
+
+        return Category::query()->where('tenant_id', Auth::user()->tenant_id)
+            ->where('nama_kategori', $nama)
+            ->lockForUpdate()
+            ->first()
+            ?->id
+            ?? Category::query()->create([
+                'tenant_id' => Auth::user()->tenant_id,
+                'nama_kategori' => $nama,
+            ])->id;
     }
 }

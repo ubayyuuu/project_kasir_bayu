@@ -39,9 +39,10 @@ class ReportController extends Controller
                 ucfirst($t->metode_bayar), ucfirst($t->status), (int) $t->total_bayar];
         }
 
+        $tenant = Auth::user()->tenant;
         $sheets = [
             ['name' => 'Ringkasan', 'header' => false, 'money' => [1], 'rows' => [
-                ['Laporan Penjualan ' . Auth::user()->tenant->nama_tenants, ''],
+                ['Laporan Penjualan ' . ($tenant?->nama_tenants ?? 'Unknown'), ''],
                 ['Periode', $from->format('d/m/Y') . ' - ' . $to->format('d/m/Y')],
                 ['Total Pendapatan', $r['omzet']],
                 ['Jumlah Transaksi', $r['jumlah']],

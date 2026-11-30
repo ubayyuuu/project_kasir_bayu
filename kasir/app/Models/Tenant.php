@@ -15,13 +15,14 @@ class Tenant extends Model
         'kategori_usaha',
         'penanggung_jawab',
         'status',
-        'slug'];
+        'slug',
+        'trial_ends_at'];
 
         //membuat slug otomatis ketika tenant ditambahkan
     protected static function booted(): void {
         static::creating(function (Tenant $tenant) {
 
-            $slug = Str::slug($tenant->nama_teanants);
+            $slug = Str::slug($tenant->nama_tenants);
             $original = $slug;
             $counter = 1;
 
