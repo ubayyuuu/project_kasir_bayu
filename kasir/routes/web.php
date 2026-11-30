@@ -1,7 +1,7 @@
-
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Kasir;
 use App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Tenant;
@@ -9,10 +9,52 @@ use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 // ==============================
-// HALAMAN UMUM
+// DOMAIN
+// Super Admin berada di subdomain sendiri (SUPERADMIN_DOMAIN, mis. admin.kasirku.id),
+// sedangkan Admin Tenant, Kasir, dan halaman publik di domain utama (APP_DOMAIN).
+// Jika keduanya dikosongkan di .env, semua rute tetap bisa diakses dari satu host (mode lokal).
 // ==============================
 
-Route::view('/', 'portal')->name('portal');
+$mainDomain  = config('kasir.app_domain');
+$adminDomain = config('kasir.superadmin_domain');
+
+$domainOpt = fn (?string $domain) => $domain ? ['domain' => $domain] : [];
+
+
+// ==============================
+// LOGIN BERDASARKAN ROLE
+// (dipanggil per domain di bawah)
+// ==============================
+
+$loginRoutes = function (array $roles) {
+
+    foreach ([
+        'superadmin' => [User::SUPER_ADMIN, 'superadmin.login'],
+        'tenant'     => [User::ADMIN_TENANT, 'tenant.login'],
+        'kasir'      => [User::KASIR, 'kasir.login'],
+    ] as $prefix => [$role, $name]) {
+
+        if (! in_array($role, $roles, true)) {
+            continue;
+        }
+
+        Route::get("/$prefix/login", [LoginController::class, 'show'])
+            ->defaults('role', $role)
+            ->name($name);
+
+        Route::post("/$prefix/login", [LoginController::class, 'login'])
+            ->defaults('role', $role)
+            ->middleware('throttle:login')
+            ->name("$name.submit");
+    }
+};
+
+
+// ==============================
+// DIPAKAI DI KEDUA DOMAIN
+// (tanpa batas domain: URL dibuat relatif terhadap host yang sedang dipakai,
+//  sehingga sesi/CSRF tidak pernah menyeberang antar-domain)
+// ==============================
 
 Route::view('/lupa-sandi', 'lupa')->name('lupa');
 
@@ -21,189 +63,188 @@ Route::post('/keluar', [LoginController::class, 'logout'])
 
 
 // ==============================
-// LOGIN BERDASARKAN ROLE
-// ==============================
-
-foreach ([
-    'superadmin' => [User::SUPER_ADMIN, 'superadmin.login'],
-    'tenant'     => [User::ADMIN_TENANT, 'tenant.login'],
-    'kasir'      => [User::KASIR, 'kasir.login'],
-] as $prefix => [$role, $name]) {
-
-    Route::get("/$prefix/login", [LoginController::class, 'show'])
-        ->defaults('role', $role)
-        ->name($name);
-
-    Route::post("/$prefix/login", [LoginController::class, 'login'])
-        ->defaults('role', $role)
-        ->middleware('throttle:login')
-        ->name("$name.submit");
-}
-
-
-// ==============================
-// SUPER ADMIN
+// SUBDOMAIN SUPER ADMIN
 // Mengelola seluruh tenant
 // ==============================
 
-Route::prefix('superadmin')
-    ->name('superadmin.')
-    ->middleware('auth.session:' . User::SUPER_ADMIN)
-    ->group(function () {
+Route::group($domainOpt($adminDomain), function () use ($loginRoutes, $adminDomain) {
 
-        // Dashboard
-        Route::get('/dashboard', [SuperAdmin\DashboardController::class, 'index'])
-            ->name('dashboard');
+    // Di subdomain, halaman awal langsung ke login Super Admin
+    if ($adminDomain) {
+        Route::redirect('/', '/superadmin/login');
+    }
 
-        // Kelola Tenant
-        Route::get('/tenants', [SuperAdmin\TenantController::class, 'index'])
-            ->name('tenants');
+    $loginRoutes([User::SUPER_ADMIN]);
 
-        Route::get('/tenants/tambah', [SuperAdmin\TenantController::class, 'create'])
-            ->name('tenants.create');
+    Route::prefix('superadmin')
+        ->name('superadmin.')
+        ->middleware('auth.session:' . User::SUPER_ADMIN)
+        ->group(function () {
 
-        Route::post('/tenants', [SuperAdmin\TenantController::class, 'store'])
-            ->name('tenants.store');
+            // Dashboard
+            Route::get('/dashboard', [SuperAdmin\DashboardController::class, 'index'])
+                ->name('dashboard');
 
-        Route::get('/tenants/{tenant}/edit', [SuperAdmin\TenantController::class, 'edit'])
-            ->name('tenants.edit');
+            // Kelola Tenant
+            Route::get('/tenants', [SuperAdmin\TenantController::class, 'index'])
+                ->name('tenants');
 
-        Route::put('/tenants/{tenant}', [SuperAdmin\TenantController::class, 'update'])
-            ->name('tenants.update');
+            Route::get('/tenants/tambah', [SuperAdmin\TenantController::class, 'create'])
+                ->name('tenants.create');
 
-        Route::post('/tenants/{tenant}/status', [SuperAdmin\TenantController::class, 'toggle'])
-            ->name('tenants.toggle');
+            Route::post('/tenants', [SuperAdmin\TenantController::class, 'store'])
+                ->name('tenants.store');
 
+            Route::get('/tenants/{tenant}/edit', [SuperAdmin\TenantController::class, 'edit'])
+                ->name('tenants.edit');
 
-        // Kelola Admin Tenant
-        Route::get('/admin-tenant', [SuperAdmin\AdminTenantController::class, 'index'])
-            ->name('admin');
+            Route::put('/tenants/{tenant}', [SuperAdmin\TenantController::class, 'update'])
+                ->name('tenants.update');
 
-        Route::get('/admin-tenant/tambah', [SuperAdmin\AdminTenantController::class, 'create'])
-            ->name('admin.create');
-
-        Route::post('/admin-tenant', [SuperAdmin\AdminTenantController::class, 'store'])
-            ->name('admin.store');
-
-        Route::get('/admin-tenant/{admin}/edit', [SuperAdmin\AdminTenantController::class, 'edit'])
-            ->name('admin.edit');
-
-        Route::put('/admin-tenant/{admin}', [SuperAdmin\AdminTenantController::class, 'update'])
-            ->name('admin.update');
+            Route::post('/tenants/{tenant}/status', [SuperAdmin\TenantController::class, 'toggle'])
+                ->name('tenants.toggle');
 
 
-        // Pengaturan
-        Route::get('/pengaturan', [SuperAdmin\SettingsController::class, 'index'])
-            ->name('pengaturan');
+            // Kelola Admin Tenant
+            Route::get('/admin-tenant', [SuperAdmin\AdminTenantController::class, 'index'])
+                ->name('admin');
 
-        Route::post('/pengaturan/sandi', [SuperAdmin\SettingsController::class, 'password'])
-            ->name('pengaturan.sandi');
-    });
+            Route::get('/admin-tenant/tambah', [SuperAdmin\AdminTenantController::class, 'create'])
+                ->name('admin.create');
 
+            Route::post('/admin-tenant', [SuperAdmin\AdminTenantController::class, 'store'])
+                ->name('admin.store');
 
-// ==============================
-// ADMIN TENANT
-// Hanya mengelola tenant sendiri
-// ==============================
+            Route::get('/admin-tenant/{admin}/edit', [SuperAdmin\AdminTenantController::class, 'edit'])
+                ->name('admin.edit');
 
-Route::prefix('tenant')
-    ->name('tenant.')
-    ->middleware('auth.session:' . User::ADMIN_TENANT)
-    ->group(function () {
-
-        // Dashboard dan informasi tenant
-        Route::get('/dashboard', [Tenant\DashboardController::class, 'index'])
-            ->name('dashboard');
+            Route::put('/admin-tenant/{admin}', [SuperAdmin\AdminTenantController::class, 'update'])
+                ->name('admin.update');
 
 
-        // ==========================
-        // KELOLA PRODUK DAN STOK
-        // ==========================
+            // Pengaturan
+            Route::get('/pengaturan', [SuperAdmin\SettingsController::class, 'index'])
+                ->name('pengaturan');
 
-        Route::get('/produk', [Tenant\ProductController::class, 'index'])
-            ->name('produk');
-
-        Route::get('/produk/tambah', [Tenant\ProductController::class, 'create'])
-            ->name('produk.create');
-
-        Route::post('/produk', [Tenant\ProductController::class, 'store'])
-            ->name('produk.store');
-
-        Route::get('/produk/{product}/edit', [Tenant\ProductController::class, 'edit'])
-            ->name('produk.edit');
-
-        Route::put('/produk/{product}', [Tenant\ProductController::class, 'update'])
-            ->name('produk.update');
-
-        // Tambah atau kurangi stok
-        Route::post('/produk/{product}/stok', [Tenant\ProductController::class, 'stok'])
-            ->name('produk.stok');
-
-        // Aktifkan atau nonaktifkan produk
-        Route::post('/produk/{product}/status', [Tenant\ProductController::class, 'toggle'])
-            ->name('produk.toggle');
-
-
-        // ==========================
-        // KELOLA PEGAWAI
-        // ==========================
-
-        Route::get('/pegawai', [Tenant\PegawaiController::class, 'index'])
-            ->name('pegawai');
-
-        Route::get('/pegawai/tambah', [Tenant\PegawaiController::class, 'create'])
-            ->name('pegawai.create');
-
-        Route::post('/pegawai', [Tenant\PegawaiController::class, 'store'])
-            ->name('pegawai.store');
-
-        Route::get('/pegawai/{id}/edit', [Tenant\PegawaiController::class, 'edit'])
-            ->whereNumber('id')
-            ->name('pegawai.edit');
-
-        Route::put('/pegawai/{id}', [Tenant\PegawaiController::class, 'update'])
-            ->whereNumber('id')
-            ->name('pegawai.update');
-
-        Route::post('/pegawai/{id}/status', [Tenant\PegawaiController::class, 'toggle'])
-            ->whereNumber('id')
-            ->name('pegawai.toggle');
-
-
-        // ==========================
-        // LAPORAN
-        // ==========================
-
-        Route::get('/laporan', [Tenant\ReportController::class, 'index'])
-            ->name('laporan');
-
-        Route::get('/laporan/ekspor', [Tenant\ReportController::class, 'export'])
-            ->name('laporan.ekspor');
-    });
+            Route::post('/pengaturan/sandi', [SuperAdmin\SettingsController::class, 'password'])
+                ->name('pengaturan.sandi');
+        });
+});
 
 
 // ==============================
-// KASIR
-// Melakukan transaksi
+// DOMAIN UTAMA
+// Halaman publik, daftar, Admin Tenant, dan Kasir
 // ==============================
 
-Route::prefix('kasir')
-    ->name('kasir.')
-    ->middleware('auth.session:' . User::KASIR)
-    ->group(function () {
+Route::group($domainOpt($mainDomain), function () use ($loginRoutes) {
 
-        Route::get('/transaksi', [Kasir\TransaksiController::class, 'create'])
-            ->name('transaksi');
+    Route::view('/', 'portal')->name('portal');
 
-        Route::post('/transaksi', [Kasir\TransaksiController::class, 'store'])
-            ->name('transaksi.store');
+    // Pendaftaran mandiri (gratis percobaan 30 hari)
+    Route::get('/daftar', [RegisterController::class, 'show'])
+        ->name('register');
 
-        Route::get('/struk/{transaksi}', [Kasir\TransaksiController::class, 'struk'])
-            ->name('struk');
+    Route::post('/daftar', [RegisterController::class, 'store'])
+        ->middleware('throttle:5,10')
+        ->name('register.submit');
 
-        Route::post('/struk/{transaksi}/batal', [Kasir\TransaksiController::class, 'batal'])
-            ->name('batal');
+    $loginRoutes([User::ADMIN_TENANT, User::KASIR]);
 
-        Route::get('/riwayat', [Kasir\TransaksiController::class, 'riwayat'])
-            ->name('riwayat');
-    });
+
+    Route::prefix('tenant')
+        ->name('tenant.')
+        ->middleware('auth.session:' . User::ADMIN_TENANT)
+        ->group(function () {
+
+            // Dashboard dan informasi tenant
+            Route::get('/dashboard', [Tenant\DashboardController::class, 'index'])
+                ->name('dashboard');
+
+
+            // ==========================
+            // KELOLA PRODUK DAN STOK
+            // ==========================
+
+            Route::get('/produk', [Tenant\ProductController::class, 'index'])
+                ->name('produk');
+
+            Route::get('/produk/tambah', [Tenant\ProductController::class, 'create'])
+                ->name('produk.create');
+
+            Route::post('/produk', [Tenant\ProductController::class, 'store'])
+                ->name('produk.store');
+
+            Route::get('/produk/{product}/edit', [Tenant\ProductController::class, 'edit'])
+                ->name('produk.edit');
+
+            Route::put('/produk/{product}', [Tenant\ProductController::class, 'update'])
+                ->name('produk.update');
+
+            // Tambah atau kurangi stok
+            Route::post('/produk/{product}/stok', [Tenant\ProductController::class, 'stok'])
+                ->name('produk.stok');
+
+            // Aktifkan atau nonaktifkan produk
+            Route::post('/produk/{product}/status', [Tenant\ProductController::class, 'toggle'])
+                ->name('produk.toggle');
+
+
+            // ==========================
+            // KELOLA PEGAWAI
+            // ==========================
+
+            Route::get('/pegawai', [Tenant\PegawaiController::class, 'index'])
+                ->name('pegawai');
+
+            Route::get('/pegawai/tambah', [Tenant\PegawaiController::class, 'create'])
+                ->name('pegawai.create');
+
+            Route::post('/pegawai', [Tenant\PegawaiController::class, 'store'])
+                ->name('pegawai.store');
+
+            Route::get('/pegawai/{id}/edit', [Tenant\PegawaiController::class, 'edit'])
+                ->whereNumber('id')
+                ->name('pegawai.edit');
+
+            Route::put('/pegawai/{id}', [Tenant\PegawaiController::class, 'update'])
+                ->whereNumber('id')
+                ->name('pegawai.update');
+
+            Route::post('/pegawai/{id}/status', [Tenant\PegawaiController::class, 'toggle'])
+                ->whereNumber('id')
+                ->name('pegawai.toggle');
+
+
+            // ==========================
+            // LAPORAN
+            // ==========================
+
+            Route::get('/laporan', [Tenant\ReportController::class, 'index'])
+                ->name('laporan');
+
+            Route::get('/laporan/ekspor', [Tenant\ReportController::class, 'export'])
+                ->name('laporan.ekspor');
+        });
+
+    Route::prefix('kasir')
+        ->name('kasir.')
+        ->middleware('auth.session:' . User::KASIR)
+        ->group(function () {
+
+            Route::get('/transaksi', [Kasir\TransaksiController::class, 'create'])
+                ->name('transaksi');
+
+            Route::post('/transaksi', [Kasir\TransaksiController::class, 'store'])
+                ->name('transaksi.store');
+
+            Route::get('/struk/{transaksi}', [Kasir\TransaksiController::class, 'struk'])
+                ->name('struk');
+
+            Route::post('/struk/{transaksi}/batal', [Kasir\TransaksiController::class, 'batal'])
+                ->name('batal');
+
+            Route::get('/riwayat', [Kasir\TransaksiController::class, 'riwayat'])
+                ->name('riwayat');
+        });
+});

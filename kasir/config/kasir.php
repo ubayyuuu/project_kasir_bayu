@@ -13,4 +13,11 @@ return [
     'void_minutes'       => 15,  // batas waktu kasir membatalkan transaksi (FR-KAS-04)
     'low_stock'          => 5,   // stok <= angka ini dianggap "menipis"
     'trx_start'          => 1000,
+
+    // Domain (kosong = semua host, cocok untuk pengembangan lokal tanpa subdomain)
+    'app_domain'         => env('APP_DOMAIN'),         // mis. kasirku.id
+    'superadmin_domain'  => env('SUPERADMIN_DOMAIN'),  // mis. admin.kasirku.id
+
+    // Masa percobaan gratis untuk pendaftar baru
+    'trial_days'         => 30,
 ];

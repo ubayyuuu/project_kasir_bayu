@@ -12,7 +12,7 @@ class SuperAdminSeeder extends Seeder
     {
         // Kita pakai updateOrInsert agar kalau dijalankan 2x tidak error "Duplicate Entry"
         DB::table('users')->updateOrInsert(
-            ['username' => 'admin'], // Patokan pengecekan
+            ['username' => 'admin'], // 
             [
                 'tenant_id' => null,
                 'nama' => 'Super Admin',
