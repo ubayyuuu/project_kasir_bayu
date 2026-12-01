@@ -20,6 +20,8 @@
             <a href="{{ route('portal') }}#solusi">Solusi Bisnis</a>
             <a href="{{ route('portal') }}#fitur">Produk &amp; Fitur</a>
             <a href="{{ route('portal') }}#mulai">Cara Mulai</a>
+            <a href="{{ route('portal') }}#harga">Harga</a>
+            <a href="{{ route('portal') }}#faq">FAQ</a>
         </nav>
         <nav class="a-links" aria-label="Menu">
             <a class="a-link" href="{{ route('register') }}">Daftar</a>

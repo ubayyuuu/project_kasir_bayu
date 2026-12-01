@@ -1,6 +1,14 @@
 @extends('layouts.auth')
 @section('title', 'Aplikasi Kasir untuk Toko Anda')
-@php $trial = (int) config('kasir.trial_days', 30); @endphp
+@inject('lg', 'App\Services\LanggananService')
+@php
+    $trial = (int) config('kasir.trial_days', 30);
+    $paket = $lg->paket();
+    $tenggang = $lg->masaTenggang();
+    $wa = \App\Support\Pengaturan::get('kontak_wa');
+    $mail = \App\Support\Pengaturan::get('kontak_email');
+    $rp = fn ($n) => 'Rp' . number_format($n, 0, ',', '.');
+@endphp
 
 @section('strip')
     <div class="strip">Gratis {{ $trial }} hari untuk pendaftar baru — <a href="{{ route('register') }}">Daftar sekarang</a></div>
@@ -65,6 +73,68 @@
         <div class="step"><h3>Mulai berjualan</h3><p>Catat transaksi pertama dan pantau laporan toko setiap hari.</p></div>
     </div>
 </div></section>
+
+<section class="sec" id="harga">
+    <div class="sec-h">
+        <span class="eyebrow">Harga</span>
+        <h2>Mulai gratis {{ $trial }} hari, lalu pilih paket</h2>
+        <p>Tanpa biaya tersembunyi. Bayar lewat QRIS kapan pun Anda siap.</p>
+    </div>
+    <div class="prices">
+        <div class="price-card">
+            <h3>Bulanan</h3>
+            <div class="pr">{{ $rp($paket['bulanan']['nominal']) }}<small> / bulan</small></div>
+            <ul class="ticks dark"><li>Semua fitur kasir, stok, dan laporan</li><li>Akun Owner dan Kasir</li><li>Perpanjang kapan saja</li></ul>
+            <a class="btn ghost" href="{{ route('register') }}">Coba Gratis {{ $trial }} Hari</a>
+        </div>
+        <div class="price-card best">
+            @if ($paket['tahunan']['hemat'] > 0)<span class="ribbon">Hemat {{ $rp($paket['tahunan']['hemat']) }}</span>@endif
+            <h3>Tahunan</h3>
+            <div class="pr">{{ $rp($paket['tahunan']['nominal']) }}<small> / tahun</small></div>
+            <p class="was">Setara 12 bulan, harga normal {{ $rp($paket['tahunan']['normal']) }}</p>
+            <ul class="ticks dark"><li>Semua fitur paket bulanan</li><li>Penawaran khusus 1 tahun</li><li>Tidak perlu perpanjang tiap bulan</li></ul>
+            <a class="btn accent" href="{{ route('register') }}">Coba Gratis {{ $trial }} Hari</a>
+        </div>
+    </div>
+</section>
+
+<section class="sec alt" id="faq"><div class="sec-in">
+    <div class="sec-h">
+        <span class="eyebrow">FAQ</span>
+        <h2>Pertanyaan yang sering diajukan</h2>
+    </div>
+    <div class="faq">
+        <details><summary>Apakah benar gratis {{ $trial }} hari? Perlu kartu kredit?</summary>
+            <p>Benar. Setelah mendaftar, masa percobaan {{ $trial }} hari langsung aktif dan Anda tidak perlu memasukkan kartu kredit.</p></details>
+        <details><summary>Apa yang terjadi setelah masa percobaan habis?</summary>
+            <p>Anda mendapat masa tenggang {{ $tenggang }} hari. Setelah itu aplikasi menjadi mode baca saja: data tetap aman dan bisa dilihat, tetapi transaksi baru dan perubahan data dinonaktifkan sampai langganan diperpanjang. Data tidak dihapus.</p></details>
+        <details><summary>Bagaimana cara membayar?</summary>
+            <p>Masuk sebagai Owner, buka menu <b>Tagihan &amp; Langganan</b>, pilih paket, lalu scan QRIS yang muncul. Begitu pembayaran berhasil, masa aktif Anda bertambah otomatis. QR berlaku 15 menit dan bisa diterbitkan ulang.</p></details>
+        <details><summary>Apakah langganan diperpanjang otomatis?</summary>
+            <p>Tidak. Setiap perpanjangan dibuat lewat tagihan baru, jadi Anda tidak ditagih tanpa sepengetahuan Anda. Jika masih aktif, masa baru disambung dari tanggal berakhir sehingga sisa hari tidak hangus.</p></details>
+        <details><summary>Apakah bisa dipakai di HP dan laptop?</summary>
+            <p>Bisa. Tampilan Owner dan Kasir menyesuaikan layar HP, tablet, maupun laptop lewat browser, tanpa perlu menginstal aplikasi.</p></details>
+        <details><summary>Siapa saja yang bisa memakai aplikasi ini?</summary>
+            <p>Owner (Admin Tenant) mengelola produk, stok, pegawai, laporan, dan tagihan. Kasir hanya mencatat transaksi penjualan dengan akun yang dibuatkan Owner.</p></details>
+        <details><summary>Apakah data toko saya aman?</summary>
+            <p>Data tiap toko dipisahkan dan hanya bisa diakses oleh akun toko tersebut. Sesi login diperiksa di setiap permintaan, dan percobaan login yang salah berulang akan mengunci akun sementara.</p></details>
+        <details><summary>Saya lupa kata sandi, bagaimana?</summary>
+            <p>Kasir menghubungi Owner, dan Owner menghubungi admin platform. Lihat <a href="{{ route('lupa') }}">panduan lupa kata sandi</a>.</p></details>
+    </div>
+</div></section>
+
+<section class="sec" id="kontak">
+    <div class="sec-h">
+        <span class="eyebrow">Kontak</span>
+        <h2>Butuh bantuan?</h2>
+        <p>Tim kami siap membantu pendaftaran, pembayaran, dan penggunaan aplikasi.</p>
+    </div>
+    <div class="contact">
+        @if ($wa)<a class="btn accent" href="https://wa.me/{{ ltrim($wa, '+') }}" rel="noopener">WhatsApp {{ $wa }}</a>@endif
+        @if ($mail)<a class="btn ghost" href="mailto:{{ $mail }}">{{ $mail }}</a>@endif
+        @if (! $wa && ! $mail)<p class="lead">Kontak admin akan segera tersedia di halaman ini.</p>@endif
+    </div>
+</section>
 
 <section class="cta-band"><div class="cta-in">
     <h2>Siap mencoba KasirKu?</h2>

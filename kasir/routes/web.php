@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Kasir;
+use App\Http\Middleware\EnsureLangganan;
 use App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Tenant;
 use App\Models\User;
@@ -60,6 +61,7 @@ Route::view('/lupa-sandi', 'lupa')->name('lupa');
 
 Route::post('/keluar', [LoginController::class, 'logout'])
     ->name('logout');
+
 
 
 // ==============================
@@ -122,6 +124,29 @@ Route::group($domainOpt($adminDomain), function () use ($loginRoutes, $adminDoma
                 ->name('admin.update');
 
 
+            // Tagihan & langganan (pembayaran QRIS manual)
+            Route::get('/tagihan', [SuperAdmin\TagihanController::class, 'index'])
+                ->name('tagihan');
+
+            Route::get('/tagihan/pengaturan', [SuperAdmin\TagihanController::class, 'pengaturan'])
+                ->name('tagihan.pengaturan');
+
+            Route::post('/tagihan/pengaturan', [SuperAdmin\TagihanController::class, 'simpanPengaturan'])
+                ->name('tagihan.pengaturan.simpan');
+
+            Route::get('/tagihan/{tagihan}', [SuperAdmin\TagihanController::class, 'show'])
+                ->whereNumber('tagihan')
+                ->name('tagihan.show');
+
+            Route::post('/tagihan/{tagihan}/konfirmasi', [SuperAdmin\TagihanController::class, 'konfirmasi'])
+                ->whereNumber('tagihan')
+                ->name('tagihan.konfirmasi');
+
+            Route::post('/tagihan/{tagihan}/tolak', [SuperAdmin\TagihanController::class, 'tolak'])
+                ->whereNumber('tagihan')
+                ->name('tagihan.tolak');
+
+
             // Pengaturan
             Route::get('/pengaturan', [SuperAdmin\SettingsController::class, 'index'])
                 ->name('pengaturan');
@@ -154,7 +179,7 @@ Route::group($domainOpt($mainDomain), function () use ($loginRoutes) {
 
     Route::prefix('tenant')
         ->name('tenant.')
-        ->middleware('auth.session:' . User::ADMIN_TENANT)
+        ->middleware(['auth.session:' . User::ADMIN_TENANT, EnsureLangganan::class])
         ->group(function () {
 
             // Dashboard dan informasi tenant
@@ -185,6 +210,10 @@ Route::group($domainOpt($mainDomain), function () use ($loginRoutes) {
             Route::post('/produk/{product}/stok', [Tenant\ProductController::class, 'stok'])
                 ->name('produk.stok');
 
+            // Hapus produk (jika sudah pernah terjual: otomatis dinonaktifkan)
+            Route::delete('/produk/{product}', [Tenant\ProductController::class, 'destroy'])
+                ->name('produk.destroy');
+
             // Aktifkan atau nonaktifkan produk
             Route::post('/produk/{product}/status', [Tenant\ProductController::class, 'toggle'])
                 ->name('produk.toggle');
@@ -211,9 +240,44 @@ Route::group($domainOpt($mainDomain), function () use ($loginRoutes) {
                 ->whereNumber('id')
                 ->name('pegawai.update');
 
+            Route::delete('/pegawai/{id}', [Tenant\PegawaiController::class, 'destroy'])
+                ->whereNumber('id')
+                ->name('pegawai.destroy');
+
             Route::post('/pegawai/{id}/status', [Tenant\PegawaiController::class, 'toggle'])
                 ->whereNumber('id')
                 ->name('pegawai.toggle');
+
+
+            // ==========================
+            // TAGIHAN & LANGGANAN (tetap bisa dibuka saat mode baca saja)
+            // ==========================
+
+            Route::get('/tagihan', [Tenant\TagihanController::class, 'index'])
+                ->name('tagihan');
+
+            Route::post('/tagihan', [Tenant\TagihanController::class, 'store'])
+                ->name('tagihan.store');
+
+            Route::get('/tagihan/{tagihan}', [Tenant\TagihanController::class, 'show'])
+                ->whereNumber('tagihan')
+                ->name('tagihan.show');
+
+            Route::get('/tagihan/{tagihan}/status', [Tenant\TagihanController::class, 'status'])
+                ->whereNumber('tagihan')
+                ->name('tagihan.status');
+
+            Route::post('/tagihan/{tagihan}/bayar', [Tenant\TagihanController::class, 'bayar'])
+                ->whereNumber('tagihan')
+                ->name('tagihan.bayar');
+
+            Route::post('/tagihan/{tagihan}/qr-baru', [Tenant\TagihanController::class, 'qrBaru'])
+                ->whereNumber('tagihan')
+                ->name('tagihan.qrbaru');
+
+            Route::post('/tagihan/{tagihan}/batal', [Tenant\TagihanController::class, 'batal'])
+                ->whereNumber('tagihan')
+                ->name('tagihan.batal');
 
 
             // ==========================
@@ -229,7 +293,7 @@ Route::group($domainOpt($mainDomain), function () use ($loginRoutes) {
 
     Route::prefix('kasir')
         ->name('kasir.')
-        ->middleware('auth.session:' . User::KASIR)
+        ->middleware(['auth.session:' . User::KASIR, EnsureLangganan::class])
         ->group(function () {
 
             Route::get('/transaksi', [Kasir\TransaksiController::class, 'create'])

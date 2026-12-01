@@ -19,8 +19,9 @@ class ReportService
 
     private function selesai(CarbonInterface $from, CarbonInterface $to)
     {
-        return Transaksi::query()->where('status', 'selesai')
-            ->whereBetween('created_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()]);
+        // Kolom diberi nama tabel: perKasir() melakukan join ke users (yang juga punya status & created_at).
+        return Transaksi::query()->where('transaksi.status', 'selesai')
+            ->whereBetween('transaksi.created_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()]);
     }
 
     /** @return array{omzet:int,jumlah:int,rata:int} */

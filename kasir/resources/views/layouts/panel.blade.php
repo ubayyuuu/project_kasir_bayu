@@ -4,9 +4,11 @@
     $isSuper = $u->role === 'super_admin';
     $menu = $isSuper
         ? [['superadmin.dashboard', 'Dashboard', 'superadmin.dashboard'], ['superadmin.tenants', 'Kelola Tenant', 'superadmin.tenants*'],
-           ['superadmin.admin', 'Kelola Admin Tenant', 'superadmin.admin*'], ['superadmin.pengaturan', 'Pengaturan', 'superadmin.pengaturan*']]
+           ['superadmin.admin', 'Kelola Admin Tenant', 'superadmin.admin*'], ['superadmin.tagihan', 'Tagihan', 'superadmin.tagihan*'],
+           ['superadmin.pengaturan', 'Pengaturan', 'superadmin.pengaturan*']]
         : [['tenant.dashboard', 'Dashboard', 'tenant.dashboard'], ['tenant.produk', 'Produk & Stok', 'tenant.produk*'],
-           ['tenant.pegawai', 'Pegawai / Kasir', 'tenant.pegawai*'], ['tenant.laporan', 'Laporan Penjualan', 'tenant.laporan*']];
+           ['tenant.pegawai', 'Pegawai / Kasir', 'tenant.pegawai*'], ['tenant.laporan', 'Laporan Penjualan', 'tenant.laporan*'],
+           ['tenant.tagihan', 'Tagihan & Langganan', 'tenant.tagihan*']];
     $brand = $isSuper ? 'KasirKu' : $u->tenant->nama_tenants;
 @endphp
 @section('page')
@@ -32,6 +34,7 @@
     </header>
     <main class="content">
         @include('partials.flash')
+        @include('partials.langganan')
         @yield('content')
     </main>
 </div>

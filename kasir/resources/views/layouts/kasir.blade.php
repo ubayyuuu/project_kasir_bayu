@@ -11,6 +11,7 @@
 </div></header>
 <main class="k-wrap">
     @include('partials.flash')
+    @include('partials.langganan')
     @yield('content')
 </main>
 @yield('foot')

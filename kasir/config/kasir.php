@@ -20,4 +20,13 @@ return [
 
     // Masa percobaan gratis untuk pendaftar baru
     'trial_days'         => 30,
+
+    // Langganan (nilai awal; bisa diubah Super Admin di menu Tagihan > Pengaturan)
+    'harga_bulanan'      => 50000,
+    'harga_tahunan'      => 500000,   // penawaran 1 tahun (hemat 2 bulan)
+    'masa_tenggang_hari' => 5,        // setelah habis: masih bisa dipakai N hari, lalu mode baca saja
+
+    // Pembayaran QRIS dinamis (DEMO/simulasi, tanpa payment gateway)
+    'qris_menit'         => 15,                              // batas waktu bayar per QR
+    'pembayaran_demo'    => env('PEMBAYARAN_DEMO', true),    // true = tombol "Simulasi bayar" aktif
 ];

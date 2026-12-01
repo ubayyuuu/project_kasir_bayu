@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\StockLog;
+use App\Models\TransaksiDetail;
 use App\Services\StokService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,15 +19,24 @@ class ProductController extends Controller
     public function __construct(private StokService $stok) {}
 
     // Menampilkan produk milik tenant sendiri
-    public function index()
+    public function index(Request $request)
     {
+        $q = trim((string) $request->query('q', ''));
+        $like = '%' . addcslashes(mb_substr($q, 0, 100), '%_\\') . '%';
+
         return view('tenant.produk.index', [
+            'q' => $q,
             'products' => Product::query()
                 ->where('tenant_id', Auth::user()->tenant_id)
                 ->with('category')
+                ->when($q !== '', fn ($w) => $w->where(function ($x) use ($like) {
+                    $x->where('nama_product', 'like', $like)
+                        ->orWhereHas('category', fn ($c) => $c->where('nama_kategori', 'like', $like));
+                }))
                 ->orderByDesc('is_active')
                 ->orderBy('nama_product')
-                ->paginate(15),
+                ->paginate(15)
+                ->withQueryString(),
         ]);
     }
 
@@ -253,6 +264,29 @@ class ProductController extends Controller
         );
     }
 
+    // Hapus produk. Produk yang sudah pernah terjual tidak dihapus (riwayat laporan harus utuh): otomatis dinonaktifkan.
+    public function destroy(Product $product)
+    {
+        $this->milikSaya($product);
+
+        if (TransaksiDetail::query()->where('product_id', $product->id)->exists()) {
+            $product->is_active = false;
+            $product->save();
+            AuditLog::catat('produk.status', 'products', $product->id, ['aktif' => false, 'alasan' => 'hapus-ditolak-sudah-terjual']);
+
+            return back()->with('ok', 'Produk sudah pernah terjual sehingga tidak bisa dihapus. Produk dinonaktifkan sebagai gantinya.');
+        }
+
+        $nama = $product->nama_product;
+        DB::transaction(function () use ($product) {
+            StockLog::query()->where('product_id', $product->id)->delete();
+            $product->delete();
+        });
+        AuditLog::catat('produk.hapus', 'products', $product->id, ['nama' => $nama]);
+
+        return redirect()->route('tenant.produk')->with('ok', "Produk {$nama} dihapus.");
+    }
+
     // Memastikan produk milik tenant yang sedang login
     private function milikSaya(Product $product): void
     {
@@ -300,18 +334,11 @@ class ProductController extends Controller
     {
         $nama = trim((string) $nama);
 
-        if ($nama === '') {
-            return null;
-        }
-
-        return Category::query()->where('tenant_id', Auth::user()->tenant_id)
-            ->where('nama_kategori', $nama)
-            ->lockForUpdate()
-            ->first()
-            ?->id
-            ?? Category::query()->create([
-                'tenant_id' => Auth::user()->tenant_id,
-                'nama_kategori' => $nama,
-            ])->id;
+        return $nama === ''
+            ? null
+            : Category::query()
+                ->firstOrCreate([
+                    'nama_kategori' => $nama
+                ])->id;
     }
 }
